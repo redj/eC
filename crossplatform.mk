@@ -22,8 +22,14 @@ NOT_PARALLEL_TARGETS += realclean wipeclean distclean install
 
 # HOST PLATFORM DETECTION
 ifeq ($(OS),Windows_NT)
-   HOST_PLATFORM := win32
-   WINDOWS_HOST := defined
+ HOST_PLATFORM := win32
+ WINDOWS_HOST := defined
+ HOST_ARCH=x86_64
+ ifeq ($(PROCESSOR_ARCHITECTURE),x86)
+  ifndef PROCESSOR_ARCHITEW6432
+   HOST_ARCH=x86
+  endif
+ endif
 else
  _UNAME := $(shell uname)
  UNAME_P := $(shell uname -p)
@@ -196,7 +202,6 @@ ifndef ARCH
 endif
 
 ifdef CROSS_BITDEPTH
- # note: arch stuff is missing on windows
  ifeq ($(HOST_ARCH),x86_64)
   ifeq ($(TARGET_ARCH),i386)
    ifeq ($(NO_B32_SFX),)
