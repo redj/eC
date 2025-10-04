@@ -1,0 +1,108 @@
+# ENVIRONMENT VARIABLES
+
+EC_TOOLCHAIN_DIR := $(EC_SDK_SRC)obj/$(PLATFORM).x32/
+
+# export WASM := 1
+#export EMSDK := /home/redj/store/deps/emsdk-2.0.34
+#export EMSDK_NODE := /home/redj/store/deps/emsdk-2.0.34/node/22.16.0_64bit/bin/node
+#export LD_LIBRARY_PATH := /opt/ec-sdk-32/lib32:/opt/ec-sdk-32/lib32/ec:/home/redj/store/ecere/code/split/dggal/obj/release.linux.x32
+
+export LD_LIBRARY_PATH := $(EC_TOOLCHAIN_DIR)lib
+
+# PREFIXES AND EXTENSIONS
+EC := .ec
+S := .sym
+I := .imp
+B := .bowl
+C := .c
+O := .o
+A := .a
+SO := .js
+E := .wasm
+OUT := $(if $(STATIC_LIBRARY_TARGET),$(A),$(if $(SHARED_LIBRARY_TARGET),$(SO)$(VER),$(if $(EXECUTABLE_TARGET),$(E),.x)))
+LP := $(if $(WINDOWS_TARGET),$(if $(STATIC_LIBRARY_TARGET),lib,),lib)
+HOST_E := $(if $(WINDOWS_HOST),.exe,)
+HOST_SO := $(if $(WINDOWS_HOST),.dll,$(if $(OSX_HOST),.dylib,.so))
+HOST_LP := $(if $(WINDOWS_HOST),$(if $(STATIC_LIBRARY_TARGET),lib,),lib)
+.SUFFIXES: .c .ec .sym .imp .bowl $(O) $(A)
+# TOOLCHAIN
+
+# OPTIONS
+ifndef STATIC_LIBRARY_TARGET
+   USE_RESOURCES_EAR := defined
+endif
+NOSTRIP := defined
+# EXTENSIONS
+OUT := $(if $(STATIC_LIBRARY_TARGET),$(A),$(if $(SHARED_LIBRARY_TARGET),$(SO)$(VER),$(if $(EXECUTABLE_TARGET),$(E),.x)))
+CPP := $(CCACHE_COMPILE)$(DISTCC_COMPILE)$(GCC_PREFIX)emcc$(_SYSROOT)
+CC := $(CCACHE_COMPILE)$(DISTCC_COMPILE)$(GCC_PREFIX)emcc -O2$(_SYSROOT)$(if $(GCC_CC_FLAGS),$(space)$(GCC_CC_FLAGS),)
+CXX := $(CCACHE_COMPILE)$(DISTCC_COMPILE)$(GCC_PREFIX)em++$(_SYSROOT)$(if $(GCC_CXX_FLAGS),$(space)$(GCC_CXX_FLAGS),)
+ECP := $(EC_TOOLCHAIN_DIR)bin/ecp32
+ECC := $(EC_TOOLCHAIN_DIR)bin/ecc32$(if $(CROSS_TARGET), -t $(TARGET_PLATFORM),)
+ECS := $(EC_TOOLCHAIN_DIR)bin/ecs32 -wasm$(if $(CROSS_TARGET), -t $(TARGET_PLATFORM),)$(if $(OUTPUT_POT), -outputpot,)$(if $(DISABLED_POOLING), -disabled-pooling,)
+EAR := $(EC_TOOLCHAIN_DIR)bin/ear32
+AS := $(GCC_PREFIX)as
+LD := $(GCC_PREFIX)emcc -O2 -s ALLOW_MEMORY_GROWTH=1 -s ERROR_ON_UNDEFINED_SYMBOLS=1 -s EXPORT_ALL=1 -s WASM_BIGINT$(_SYSROOT)$(if $(GCC_LD_FLAGS),$(space)$(GCC_LD_FLAGS),)
+AR := $(GCC_PREFIX)emar
+STRIP := $(GCC_PREFIX)strip
+ifdef WINDOWS_TARGET
+WINDRES := $(GCC_PREFIX)windres
+ ifdef ARCH
+  ifeq ($(ARCH),x32)
+WINDRES_FLAGS := -F pe-i386
+  else
+   ifeq ($(ARCH),x64)
+WINDRES_FLAGS := -F pe-x86-64
+   endif
+  endif
+ endif
+endif
+UPX := upx
+
+UPXFLAGS = -9
+
+EARFLAGS = 
+
+ifndef ARCH
+TARGET_ARCH :=$(shell $(CC) -dumpmachine)
+ ifdef WINDOWS_HOST
+  ifneq ($(filter x86_64%,$(TARGET_ARCH)),)
+     TARGET_ARCH := x86_64
+  else
+     TARGET_ARCH := i386
+  endif
+ endif
+endif
+
+# HARD CODED TARGET_PLATFORM-SPECIFIC OPTIONS
+LDFLAGS +=$(if $(LINUX_TARGET), $(if $(__EMSCRIPTEN__),-Wl$(comma)--no-undefined,),)
+
+LDFLAGS +=$(if $(OSX_TARGET), -framework cocoa -framework OpenGL,)
+
+CFLAGS += -fmessage-length=0
+
+CFLAGS += \
+	 -isystem $(call quote_path,/home/redj/store/ecere/code/split/eC/deps/zlib-1.2.8)
+
+CFLAGS += -D_GLES2 -DECERE_NOFONTCONFIG -D__EMSCRIPTEN__ -DEMSCRIPTEN_WASM=1 -DIMPORT_STATIC=static -DEC_STATIC
+
+LDFLAGS += \
+	 -L$(call quote_path,/home/redj/store/ecere/code/split/eC/deps/zlib-1.2.8/obj/release.linux.$(COMPILER)) \
+	 -L$(call quote_path,/home/redj/store/ecere/code/split/eC/ecrt/obj/static.linux.$(COMPILER)) \
+	 -L$(call quote_path,/home/redj/store/ecere/code/split/dggal/obj/static.linux.$(COMPILER)) \
+	 -L$(call quote_path,/opt/ec-sdk-32/lib32) \
+	 -L$(call quote_path,/opt/ec-sdk-32/lib32/ec)
+
+ECFLAGS += -t32
+
+CFLAGS += -xc -msimd128
+
+CXXFLAGS += -D_GLES2 -DECERE_NOFONTCONFIG -D__EMSCRIPTEN__ -DEMSCRIPTEN_WASM=1 -DIMPORT_STATIC=static -DEC_STATIC
+
+
+OFLAGS += $(LDFLAGS)
+ifdef ARCH_FLAGS
+CFLAGS += $(ARCH_FLAGS)
+CXXFLAGS += $(ARCH_FLAGS)
+OFLAGS += $(ARCH_FLAGS)
+endif
